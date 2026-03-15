@@ -10,7 +10,7 @@ use Laravel\Sanctum\Sanctum;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 
-it('realiza login e retorna token bearer', function (): void {
+it('logs in and returns a bearer token', function (): void {
     $user = User::factory()->create([
         'password' => Hash::make('12345678'),
     ]);
@@ -32,7 +32,7 @@ it('realiza login e retorna token bearer', function (): void {
         ]);
 });
 
-it('retorna dados do usuário autenticado no endpoint me', function (): void {
+it('returns authenticated user data on me endpoint', function (): void {
     $user = User::factory()->create();
     Sanctum::actingAs($user, ['companies.read']);
 
@@ -44,7 +44,7 @@ it('retorna dados do usuário autenticado no endpoint me', function (): void {
         ->assertJsonPath('data.email', $user->email);
 });
 
-it('realiza logout e revoga o token atual', function (): void {
+it('logs out and revokes the current token', function (): void {
     $user = User::factory()->create([
         'password' => Hash::make('12345678'),
     ]);

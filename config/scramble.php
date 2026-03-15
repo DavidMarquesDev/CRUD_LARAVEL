@@ -31,7 +31,7 @@ return [
         /*
          * Description rendered on the home page of the API documentation (`/docs/api`).
          */
-        'description' => '<h1>Documentação da API CRUD Vendas</h1>',
+        'description' => '<h1>CRUD Vendas API Documentation</h1>',
     ],
 
     /*

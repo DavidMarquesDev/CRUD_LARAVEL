@@ -7,7 +7,7 @@ use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\getJson;
 
-it('bloqueia acesso sem habilidade products.read', function (): void {
+it('blocks access without products.read ability', function (): void {
     $user = User::factory()->create();
     Sanctum::actingAs($user, ['companies.read']);
 
@@ -16,7 +16,7 @@ it('bloqueia acesso sem habilidade products.read', function (): void {
         ->assertJsonPath('success', false);
 });
 
-it('permite acesso com habilidade products.read', function (): void {
+it('allows access with products.read ability', function (): void {
     $user = User::factory()->create();
     Sanctum::actingAs($user, ['products.read']);
 

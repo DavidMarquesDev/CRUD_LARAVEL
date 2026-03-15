@@ -18,9 +18,9 @@ class RestrictApiDocsAccess
             return $next($request);
         }
 
-        $usuario = $request->user();
+        $user = $request->user();
 
-        if ($usuario !== null && $usuario->tokenCan('docs.read')) {
+        if ($user !== null && $user->tokenCan('docs.read')) {
             return $next($request);
         }
 
@@ -37,10 +37,10 @@ class RestrictApiDocsAccess
         if ($request->expectsJson()) {
             return new JsonResponse([
                 'success' => false,
-                'message' => 'Acesso não autorizado à documentação da API.',
+                'message' => 'Unauthorized access to API documentation.',
             ], 403);
         }
 
-        abort(403, 'Acesso não autorizado à documentação da API.');
+        abort(403, 'Unauthorized access to API documentation.');
     }
 }

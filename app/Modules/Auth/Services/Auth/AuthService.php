@@ -11,6 +11,14 @@ use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 
+/**
+ * Application service responsible for authentication business rules.
+ *
+ * This service manages login, authenticated user profile projection,
+ * and token revocation actions.
+ *
+ * @author David <github.com/DavidMarquesDev>
+ */
 class AuthService
 {
     /**
@@ -28,6 +36,19 @@ class AuthService
         'docs.read',
     ];
 
+    /**
+     * Authenticate credentials and return an access token payload.
+     *
+     * @param  LoginData  $dto  Authentication data transfer object.
+     * @return array<string, mixed> Token payload with user identity and abilities.
+     *
+     * @throws UnauthorizedHttpException When email or password is invalid.
+     *
+     * @example
+     * $payload = $service->login(new LoginData('admin@example.com', 'secret123'));
+     *
+     * @author David <github.com/DavidMarquesDev>
+     */
     public function login(LoginData $dto): array
     {
         /** @var User|null $user */
@@ -37,7 +58,7 @@ class AuthService
             ->first();
 
         if ($user === null || ! Hash::check($dto->password, $user->password)) {
-            throw new UnauthorizedHttpException('', 'Credenciais inválidas.');
+            throw new UnauthorizedHttpException('', 'Invalid credentials.');
         }
 
         $token = $user->createToken('api-token', self::DEFAULT_ABILITIES)->plainTextToken;
@@ -54,6 +75,17 @@ class AuthService
         ];
     }
 
+    /**
+     * Build authenticated user profile output.
+     *
+     * @param  AuthenticatedUserData  $dto  Authenticated user context DTO.
+     * @return array{id:int,name:string,email:string} Profile payload for API response.
+     *
+     * @example
+     * $profile = $service->me($authenticatedUserData);
+     *
+     * @author David <github.com/DavidMarquesDev>
+     */
     public function me(AuthenticatedUserData $dto): array
     {
         return [
@@ -63,6 +95,16 @@ class AuthService
         ];
     }
 
+    /**
+     * Revoke the current access token when token id is available.
+     *
+     * @param  AuthenticatedUserData  $dto  Authenticated user context DTO.
+     *
+     * @example
+     * $service->logout($authenticatedUserData);
+     *
+     * @author David <github.com/DavidMarquesDev>
+     */
     public function logout(AuthenticatedUserData $dto): void
     {
         if ($dto->tokenId !== null) {
