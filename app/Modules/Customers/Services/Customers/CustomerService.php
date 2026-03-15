@@ -6,12 +6,16 @@ namespace App\Modules\Customers\Services\Customers;
 use App\Modules\Customers\DTOs\Customers\CustomerData;
 use App\Modules\Customers\Repositories\Contracts\Customers\CustomerRepositoryInterface;
 use App\Shared\Services\CrudService;
+use App\Shared\Services\InputSanitizerService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
 
 class CustomerService
 {
-    public function __construct(private readonly CustomerRepositoryInterface $repository)
+    public function __construct(
+        private readonly CustomerRepositoryInterface $repository,
+        private readonly InputSanitizerService $sanitizer,
+    )
     {
     }
 
@@ -22,7 +26,7 @@ class CustomerService
 
     public function create(CustomerData $dto): Model
     {
-        return (new CrudService($this->repository))->create($dto->toArray());
+        return (new CrudService($this->repository))->create($this->sanitizer->sanitize($dto->toArray()));
     }
 
     public function show(int $id): Model
@@ -32,7 +36,7 @@ class CustomerService
 
     public function update(int $id, CustomerData $dto): Model
     {
-        return (new CrudService($this->repository))->update($id, $dto->toArray());
+        return (new CrudService($this->repository))->update($id, $this->sanitizer->sanitize($dto->toArray()));
     }
 
     public function delete(int $id): void

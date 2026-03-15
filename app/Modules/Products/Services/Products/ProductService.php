@@ -6,12 +6,16 @@ namespace App\Modules\Products\Services\Products;
 use App\Modules\Products\DTOs\Products\ProductData;
 use App\Modules\Products\Repositories\Contracts\Products\ProductRepositoryInterface;
 use App\Shared\Services\CrudService;
+use App\Shared\Services\InputSanitizerService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
 
 class ProductService
 {
-    public function __construct(private readonly ProductRepositoryInterface $repository)
+    public function __construct(
+        private readonly ProductRepositoryInterface $repository,
+        private readonly InputSanitizerService $sanitizer,
+    )
     {
     }
 
@@ -22,7 +26,7 @@ class ProductService
 
     public function create(ProductData $dto): Model
     {
-        return (new CrudService($this->repository))->create($dto->toArray());
+        return (new CrudService($this->repository))->create($this->sanitizer->sanitize($dto->toArray()));
     }
 
     public function show(int $id): Model
@@ -32,7 +36,7 @@ class ProductService
 
     public function update(int $id, ProductData $dto): Model
     {
-        return (new CrudService($this->repository))->update($id, $dto->toArray());
+        return (new CrudService($this->repository))->update($id, $this->sanitizer->sanitize($dto->toArray()));
     }
 
     public function delete(int $id): void
