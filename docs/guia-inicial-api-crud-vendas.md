@@ -1,5 +1,15 @@
 # Guia Inicial de Arquitetura e Desenvolvimento
 
+## Escopo deste documento
+
+Este guia descreve a arquitetura e os padrões da **API backend em Laravel/PHP** do projeto `crud-vendas`.
+
+Ele **não cobre a implementação do frontend em Vue** em profundidade.
+
+Para visão full stack (backend + frontend), consultar:
+
+- `docs/mapeamento-tecnico-crud-vendas.md`
+
 ## 1. Análise Inicial do Projeto
 
 O projeto **crud-vendas** será uma API REST em Laravel para gerenciar dados essenciais de uma operação comercial.  
@@ -89,6 +99,112 @@ Arquitetura em camadas:
   - Encapsulam acesso a dados.
   - Implementam contratos (interfaces) definidos pela aplicação/domínio.
 
+### 5.1 Arquitetura adotada no projeto atual
+
+A arquitetura implementada hoje combina os seguintes padrões:
+
+- **Service Layer** para centralizar regras de negócio e orquestração;
+- **Repository Pattern** para desacoplar domínio/aplicação da persistência Eloquent;
+- **DTO Pattern** para transporte de dados tipados entre Controller e Service;
+- **API Resource Pattern** para padronizar payload de saída;
+- **Policies + Middleware de Permissão** para autorização por ability do token Sanctum.
+
+Em termos práticos, o fluxo padrão da API é:
+
+1. Rota protegida por `auth:sanctum` e `check.permission`.
+2. FormRequest valida entrada.
+3. Controller transforma entrada em DTO.
+4. Service aplica regra de negócio e sanitização.
+5. Service delega persistência ao Repository.
+6. Controller retorna Resource com resposta consistente.
+
+### 5.2 Papel de cada artefato da arquitetura
+
+#### Controller (camada de apresentação)
+
+É o ponto de entrada HTTP. Deve apenas:
+
+- receber a requisição;
+- delegar para o Service;
+- retornar resposta JSON/Resource.
+
+Não deve conter regra de negócio, query complexa ou decisão de persistência.
+
+#### Service (camada de aplicação)
+
+É a camada de negócio da aplicação. Deve:
+
+- aplicar regras de negócio;
+- coordenar sanitização;
+- orquestrar repositórios;
+- definir o fluxo transacional da operação.
+
+É aqui que o comportamento do domínio acontece no nível de caso de uso.
+
+#### Repository (camada de infraestrutura)
+
+É a camada de acesso a dados. Deve:
+
+- executar consultas e comandos de persistência;
+- encapsular detalhes do Eloquent;
+- expor contratos estáveis para o Service.
+
+Não deve conter regra de negócio de caso de uso.
+
+#### DTO (camada de aplicação/domínio de entrada)
+
+É o objeto de transporte tipado entre camadas. Serve para:
+
+- tornar explícitos os dados necessários da operação;
+- reduzir ambiguidade de arrays soltos;
+- facilitar manutenção e testes.
+
+No projeto atual, os DTOs não validam dados; a validação fica nos FormRequests.
+
+#### Model (camada de domínio persistente)
+
+Representa a entidade de negócio persistida no banco e seus relacionamentos.
+
+Responsabilidades:
+
+- mapear tabela/colunas;
+- definir casts, relações e comportamentos de entidade;
+- servir de base para repositories/resources.
+
+#### FormRequest (validação de entrada)
+
+Centraliza autorização básica e validação de entrada HTTP antes do Controller.
+
+Benefícios:
+
+- regras reutilizáveis;
+- mensagens de erro consistentes;
+- prevenção de entrada inválida no fluxo de negócio.
+
+#### Policy (autorização por recurso)
+
+Define regras de autorização por ação de domínio (`view`, `create`, `update`, `delete`).
+
+No projeto, as Policies trabalham em conjunto com abilities do Sanctum (`tokenCan`).
+
+#### Resource (contrato de saída da API)
+
+Padroniza como entidades são serializadas para o cliente.
+
+Benefícios:
+
+- estabilidade de contrato com frontend;
+- controle fino dos campos expostos;
+- desacoplamento entre estrutura interna do Model e resposta externa.
+
+### 5.3 O que cada camada não deve fazer
+
+- **Controller:** não implementar regra de negócio.
+- **Service:** não depender de request HTTP.
+- **Repository:** não decidir política de autorização.
+- **DTO:** não validar nem persistir.
+- **Resource:** não executar query no banco.
+
 ## 6. Sugestão de Arquitetura do Projeto
 
 ### Padrões e princípios
@@ -111,6 +227,84 @@ Arquitetura em camadas:
 4. Service usa interface de repositório para persistência/consulta.
 5. Disparo de evento de domínio/aplicação quando necessário.
 6. Controller retorna **Resource** com payload padronizado.
+
+### 6.1 Módulos atuais e responsabilidade real
+
+#### Auth
+
+- Responsável por login, emissão de token Sanctum, endpoint `me` e logout.
+- Define abilities do token usadas na autorização por módulo.
+
+#### Home
+
+- Responsável por endpoint simples de status/metadados da API.
+- Serve como health-check funcional da aplicação.
+
+#### Companies
+
+- Responsável por CRUD de empresas.
+- Base de relacionamento para clientes, fornecedores e produtos.
+
+#### Customers
+
+- Responsável por CRUD de clientes vinculados a uma empresa.
+- Usa DTO + Service + Repository para manter fluxo padronizado.
+
+#### Suppliers
+
+- Responsável por CRUD de fornecedores vinculados à empresa.
+- Suporta relacionamento com produtos.
+
+#### Products
+
+- Responsável por CRUD de produtos, incluindo vínculo com empresa e fornecedor opcional.
+- Aplica sanitização de entrada no Service antes de persistir.
+
+#### Shared
+
+- Responsável por componentes transversais reutilizáveis (ex.: `CrudService`, sanitização, exceções comuns).
+- Evita duplicação de lógica entre módulos.
+
+### 6.2 Mapa real de arquivos por papel arquitetural
+
+#### Exemplo em Products
+
+- **Controller:** `app/Modules/Products/Controllers/Products/ProductController.php`
+  - recebe Request;
+  - usa `StoreProductRequest`/`UpdateProductRequest`;
+  - converte para `ProductData`;
+  - retorna `ProductResource`.
+- **Service:** `app/Modules/Products/Services/Products/ProductService.php`
+  - recebe `ProductData`;
+  - sanitiza payload com `InputSanitizerService`;
+  - usa fluxo compartilhado do `CrudService`.
+- **DTO:** `app/Modules/Products/DTOs/Products/ProductData.php`
+  - contrato tipado de entrada e atualização.
+- **Repository Contract:** `app/Modules/Products/Repositories/Contracts/Products/ProductRepositoryInterface.php`
+  - define operações esperadas para persistência.
+- **Repository Eloquent:** `app/Modules/Products/Repositories/Eloquent/Products/ProductRepository.php`
+  - implementa contrato com Eloquent.
+- **Model:** `app/Modules/Products/Models/Product.php`
+  - representa entidade persistida e relações.
+- **Request:** `app/Modules/Products/Requests/Products/StoreProductRequest.php`
+  - valida entrada de criação.
+- **Resource:** `app/Modules/Products/Resources/Products/ProductResource.php`
+  - define payload de saída.
+
+#### Exemplo em Companies
+
+- **Controller:** `app/Modules/Companies/Controllers/Companies/CompanyController.php`
+- **Service:** `app/Modules/Companies/Services/Companies/CompanyService.php`
+- **Policy:** `app/Modules/Companies/Policies/Companies/CompanyPolicy.php`
+  - valida autorização por abilities (`companies.read`, `companies.write`).
+- **Rotas protegidas:** `routes/modules/companies.php`
+  - combina autenticação (`auth:sanctum`) e permissão (`check.permission:*`).
+
+#### Exemplo transversal (Shared)
+
+- `app/Shared/Services/CrudService.php`
+  - padroniza list/create/show/update/delete;
+  - reduz duplicação entre módulos Customers, Suppliers, Companies e Products.
 
 ## 7. Organização de Pastas
 
@@ -463,13 +657,23 @@ php artisan migrate
 ## 14.4 Dependências recomendadas
 
 ```bash
-composer require spatie/laravel-data
-composer require dedoc/scramble --dev
-composer require larastan/larastan --dev
-composer require friendsofphp/php-cs-fixer --dev
-composer require pestphp/pest --dev
-php artisan pest:install
+composer require laravel/sanctum
+composer require mews/purifier
+composer require dedoc/scramble
+composer require --dev pestphp/pest pestphp/pest-plugin-laravel phpunit/phpunit mockery/mockery
+composer require --dev laravel/pint
 ```
+
+Dependências já utilizadas no repositório atual:
+
+- `laravel/framework`
+- `laravel/sanctum`
+- `mews/purifier`
+- `dedoc/scramble`
+- `pestphp/pest`
+- `mockery/mockery`
+- `phpunit/phpunit`
+- `laravel/pint`
 
 ## 14.5 Organização inicial de rotas
 
